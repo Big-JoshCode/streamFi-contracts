@@ -193,6 +193,32 @@ pub fn validate_paused_to_cancelled_transition(
     Ok(())
 }
 
+impl StreamStatus {
+    /// Returns `true` if a stream may move from `self` to `next`.
+    ///
+    /// Allowed transitions:
+    /// - `Pending` -> `Active`, `Cancelled`
+    /// - `Active` -> `Paused`, `Cancelled`, `Completed`
+    /// - `Paused` -> `Active`, `Cancelled`
+    ///
+    /// `Cancelled` and `Completed` are terminal, and self-transitions are rejected.
+    pub fn can_transition_to(&self, next: StreamStatus) -> bool {
+        matches!(
+            (self, next),
+            (
+                StreamStatus::Pending,
+                StreamStatus::Active | StreamStatus::Cancelled
+            ) | (
+                StreamStatus::Active,
+                StreamStatus::Paused | StreamStatus::Cancelled | StreamStatus::Completed
+            ) | (
+                StreamStatus::Paused,
+                StreamStatus::Active | StreamStatus::Cancelled
+            )
+        )
+    }
+}
+
 /// Maximum allowed re-entrancy depth. Must never be > 1 in production —
 /// Soroban's execution model makes re-entrancy structurally impossible,
 /// so any depth > 0 signals a bug or an emerging cross-contract callback

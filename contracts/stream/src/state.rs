@@ -368,3 +368,50 @@ pub fn vested_amount_for_curve(
 
     Ok(vested.min(total) as i128)
 }
+
+#[cfg(test)]
+mod status_transition_tests {
+    use crate::storage::StreamStatus;
+
+    #[test]
+    fn allowed_transitions_are_accepted() {
+        assert!(StreamStatus::Pending.can_transition_to(StreamStatus::Active));
+        assert!(StreamStatus::Pending.can_transition_to(StreamStatus::Cancelled));
+        assert!(StreamStatus::Active.can_transition_to(StreamStatus::Paused));
+        assert!(StreamStatus::Active.can_transition_to(StreamStatus::Cancelled));
+        assert!(StreamStatus::Active.can_transition_to(StreamStatus::Completed));
+        assert!(StreamStatus::Paused.can_transition_to(StreamStatus::Active));
+        assert!(StreamStatus::Paused.can_transition_to(StreamStatus::Cancelled));
+    }
+
+    #[test]
+    fn cancelled_and_completed_are_terminal() {
+        let all = [
+            StreamStatus::Pending,
+            StreamStatus::Active,
+            StreamStatus::Paused,
+            StreamStatus::Cancelled,
+            StreamStatus::Completed,
+        ];
+        for next in all {
+            assert!(!StreamStatus::Cancelled.can_transition_to(next));
+            assert!(!StreamStatus::Completed.can_transition_to(next));
+        }
+    }
+
+    #[test]
+    fn resuming_canceled_and_pausing_completed_are_rejected() {
+        assert!(!StreamStatus::Cancelled.can_transition_to(StreamStatus::Active));
+        assert!(!StreamStatus::Completed.can_transition_to(StreamStatus::Paused));
+    }
+
+    #[test]
+    fn skipping_states_and_self_transitions_are_rejected() {
+        assert!(!StreamStatus::Pending.can_transition_to(StreamStatus::Paused));
+        assert!(!StreamStatus::Pending.can_transition_to(StreamStatus::Completed));
+        assert!(!StreamStatus::Paused.can_transition_to(StreamStatus::Completed));
+        assert!(!StreamStatus::Pending.can_transition_to(StreamStatus::Pending));
+        assert!(!StreamStatus::Active.can_transition_to(StreamStatus::Active));
+        assert!(!StreamStatus::Paused.can_transition_to(StreamStatus::Paused));
+    }
+}
